@@ -22,6 +22,10 @@ interface Props {
   priceDraft: string;
   onPriceDraftChange: (bookId: string, value: string) => void;
   onApplyPrice: (item: ShortageListItem) => void;
+  busyCostPrice?: boolean;
+  costPriceDraft: string;
+  onCostPriceDraftChange: (bookId: string, value: string) => void;
+  onApplyCostPrice: (item: ShortageListItem) => void;
   onStockChange: (item: ShortageListItem, nextQty: number) => void;
   onMoveToOrder: (item: ShortageListItem) => void;
   onComplete: (item: ShortageListItem) => void;
@@ -42,6 +46,10 @@ export function ShortageRow({
   priceDraft,
   onPriceDraftChange,
   onApplyPrice,
+  busyCostPrice,
+  costPriceDraft,
+  onCostPriceDraftChange,
+  onApplyCostPrice,
   onStockChange,
   onMoveToOrder,
   onComplete,
@@ -197,6 +205,40 @@ export function ShortageRow({
               ) : (
                 <Text style={[styles.applyPriceText, blocked && styles.applyPriceTextMuted]}>
                   {he.shortage.applyPrice}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        </View>
+
+        <View style={styles.priceBlock}>
+          <Text style={styles.priceLabel}>{he.shortage.costPriceLabel}</Text>
+          <View style={styles.priceRow}>
+            <Text style={styles.pricePrefix}>{he.unit.pricePrefix}</Text>
+            <TextInput
+              value={costPriceDraft}
+              onChangeText={(t) => onCostPriceDraftChange(item.book_id, t)}
+              keyboardType="decimal-pad"
+              editable={!blocked}
+              style={[styles.priceInput, blocked && styles.priceInputMuted]}
+              placeholder="—"
+              placeholderTextColor={theme.colors.onSurfaceVariant}
+              textAlign="left"
+            />
+            <Pressable
+              disabled={blocked}
+              onPress={() => onApplyCostPrice(item)}
+              style={({ pressed }) => [
+                styles.applyPriceBtn,
+                blocked && styles.applyPriceBtnMuted,
+                pressed && !blocked && styles.applyPriceBtnPressed,
+              ]}
+            >
+              {busyCostPrice ? (
+                <ActivityIndicator color={theme.colors.primary} size="small" />
+              ) : (
+                <Text style={[styles.applyPriceText, blocked && styles.applyPriceTextMuted]}>
+                  {he.shortage.applyCostPrice}
                 </Text>
               )}
             </Pressable>

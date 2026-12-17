@@ -173,6 +173,7 @@ export async function findAllShortagesExpanded(): Promise<ShortageListItem[]> {
             CASE WHEN r.cell_id IS NOT NULL THEN COALESCE(cell_stock.shelf_stock_in_cell, 0)::int ELSE NULL END AS shelf_stock_in_cell,
             b.reorder_threshold AS book_reorder_threshold,
             b.price::text    AS book_price,
+            b.cost_price::text AS book_cost_price,
             s.id             AS supplier_id,
             s.name           AS supplier_name,
             s.color_hex      AS supplier_color,

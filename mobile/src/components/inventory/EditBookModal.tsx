@@ -22,6 +22,7 @@ export interface EditBookSubmitPayload {
   author: string | null;
   supplier_id: string;
   price: number | null;
+  cost_price: number | null;
   reorder_threshold: number;
   topic: string;
   is_new: boolean;
@@ -42,6 +43,7 @@ interface EditBookFormState {
   author: string;
   supplier_id: string;
   price: string;
+  cost_price: string;
   reorder_threshold: string;
   topic: string;
   is_new: boolean;
@@ -88,6 +90,7 @@ export function EditBookModal({
     author: "",
     supplier_id: fallbackSupplier,
     price: "",
+    cost_price: "",
     reorder_threshold: "2",
     topic: "",
     is_new: false,
@@ -100,6 +103,7 @@ export function EditBookModal({
       author: book.author ?? "",
       supplier_id: book.supplier_id,
       price: book.price == null ? "" : String(book.price),
+      cost_price: book.cost_price == null ? "" : String(book.cost_price),
       reorder_threshold: String(book.reorder_threshold),
       topic: book.topic,
       is_new: book.is_new,
@@ -116,6 +120,8 @@ export function EditBookModal({
   const handleSubmit = () => {
     const priceRaw = String(form.price).trim();
     const priceNum = priceRaw === "" ? null : Number(priceRaw.replace(",", "."));
+    const costRaw = String(form.cost_price).trim();
+    const costNum = costRaw === "" ? null : Number(costRaw.replace(",", "."));
     const reorderNum = Number.parseInt(form.reorder_threshold, 10);
     const titleClean = form.title.trim();
     const authorClean = form.author.trim();
@@ -125,8 +131,10 @@ export function EditBookModal({
       !titleClean ||
       !form.supplier_id ||
       (priceNum !== null && Number.isNaN(priceNum)) ||
+      (costNum !== null && Number.isNaN(costNum)) ||
       Number.isNaN(reorderNum) ||
       (priceNum !== null && priceNum < 0) ||
+      (costNum !== null && costNum < 0) ||
       reorderNum < 0
     ) {
       return;
@@ -137,6 +145,7 @@ export function EditBookModal({
       author: authorClean ? authorClean : null,
       supplier_id: form.supplier_id,
       price: priceNum,
+      cost_price: costNum,
       reorder_threshold: reorderNum,
       topic: topicClean,
       is_new: form.is_new,
@@ -195,6 +204,12 @@ export function EditBookModal({
               value={form.price}
               keyboardType="decimal-pad"
               onChangeText={(price) => setForm((s) => ({ ...s, price }))}
+            />
+            <LabeledInput
+              label={he.addRemove.fieldCostPrice}
+              value={form.cost_price}
+              keyboardType="decimal-pad"
+              onChangeText={(cost_price) => setForm((s) => ({ ...s, cost_price }))}
             />
             <LabeledInput
               label={he.addRemove.fieldReorderThreshold}

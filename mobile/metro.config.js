@@ -17,16 +17,23 @@ const config = getDefaultConfig(projectRoot);
  * `shared/dist` מחוץ ל־`projectRoot` — חייב להיות ב־`watchFolders` (SHA-1 / bundling).
  * טעינה מ־`dist` דרך `package.json` → `main` + `tsconfig` paths (לא מ־`src`).
  */
-config.watchFolders = [...new Set([...(config.watchFolders ?? []), monorepoRoot, sharedRoot])];
+// `shared` בלבד — לא את שורש המונורפו (מונע ENOENT ממעקב Gradle ב־node_modules ב־Windows).
+config.watchFolders = [...new Set([...(config.watchFolders ?? []), sharedRoot])];
 
 /** Native build output inside packages — not needed for JS bundling; stale paths cause ENOENT on Windows. */
 const metroBlockExtras = [
   /node_modules[/\\][^/\\]+[/\\]android[/\\]build[/\\].*/,
   /node_modules[/\\][^/\\]+[/\\]ios[/\\]build[/\\].*/,
+  /** Gradle plugin outputs under packages — Metro ENOENT when Kotlin build dirs appear/disappear (Windows). */
+  /node_modules[/\\][^/\\]*gradle-plugin[/\\]build[/\\].*/,
 ];
 
 if (process.platform === "win32") {
   metroBlockExtras.push(/node_modules[/\\]@esbuild[/\\](?!win32).*$/);
+  /** Optional platform binaries not installed on Windows — Metro ENOENT if watched. */
+  metroBlockExtras.push(/node_modules[/\\]lightningcss-(?!win32).*$/);
+  /** Native/Gradle intermediates under nested package paths. */
+  metroBlockExtras.push(/node_modules[/\\].+[/\\]build[/\\](classes|generated|intermediates|kotlin)[/\\].*/);
 }
 
 if (metroBlockExtras.length > 0 && config.resolver) {

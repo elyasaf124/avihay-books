@@ -1307,6 +1307,7 @@ export type IntakePreviewLine = {
   manual_book_title: string | null;
   book_title: string;
   book_author: string | null;
+  book_price: string | null;
   ordered_qty: number;
   cells: IntakeCellPreview[];
 };

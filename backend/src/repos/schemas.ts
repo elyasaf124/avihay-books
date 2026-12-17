@@ -50,6 +50,7 @@ export const bookInputSchema = z.object({
   author: nullableAuthor,
   supplier_id: uuid,
   price: nullablePrice,
+  cost_price: nullablePrice.default(null),
   stock_quantity: z.number().int().nonnegative().default(0),
   reorder_threshold: z.number().int().nonnegative().default(0),
   is_new: z.boolean().default(false),

@@ -140,7 +140,7 @@ export const unitSides: UnitSideInput[] = [
   { id: SIDE_B, unit_id: UNIT_ISLAND, side_label: "צד שמאל", side_order: 2 },
 ];
 
-const bookSeedRows: Array<Omit<BookInput, "is_new" | "is_active" | "topic"> & {
+const bookSeedRows: Array<Omit<BookInput, "is_new" | "is_active" | "topic" | "cost_price"> & {
   topic: string;
   isNew?: boolean;
 }> = [
@@ -184,6 +184,7 @@ export const books: BookInput[] = bookSeedRows.map((b, idx) => ({
   author: b.author,
   supplier_id: b.supplier_id,
   price: b.price,
+  cost_price: null,
   stock_quantity: b.stock_quantity,
   reorder_threshold: b.reorder_threshold,
   is_new: b.isNew ?? false,

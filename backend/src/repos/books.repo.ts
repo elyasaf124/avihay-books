@@ -9,18 +9,19 @@ export async function upsertBook(input: BookInput, client: Queryable = pool): Pr
   const v = bookInputSchema.parse(input);
   const sql = `
     INSERT INTO books (
-      id, title, author, supplier_id, price, stock_quantity, reorder_threshold,
+      id, title, author, supplier_id, price, cost_price, stock_quantity, reorder_threshold,
       is_new, added_at, topic, is_active, copy_placement_notes
     )
     VALUES (
-      COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7,
-      $8, COALESCE($9::timestamptz, now()), $10, $11, COALESCE($12::jsonb, '[]'::jsonb)
+      COALESCE($1, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8,
+      $9, COALESCE($10::timestamptz, now()), $11, $12, COALESCE($13::jsonb, '[]'::jsonb)
     )
     ON CONFLICT (id) DO UPDATE SET
       title = EXCLUDED.title,
       author = EXCLUDED.author,
       supplier_id = EXCLUDED.supplier_id,
       price = EXCLUDED.price,
+      cost_price = EXCLUDED.cost_price,
       stock_quantity = EXCLUDED.stock_quantity,
       reorder_threshold = EXCLUDED.reorder_threshold,
       is_new = EXCLUDED.is_new,
@@ -36,6 +37,7 @@ export async function upsertBook(input: BookInput, client: Queryable = pool): Pr
     v.author,
     v.supplier_id,
     v.price,
+    v.cost_price,
     v.stock_quantity,
     v.reorder_threshold,
     v.is_new,

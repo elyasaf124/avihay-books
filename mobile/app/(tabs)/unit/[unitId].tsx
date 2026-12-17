@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ActivityIndicator,
   Alert,
@@ -89,8 +90,22 @@ function resolveParam(value: string | string[] | undefined): string | null {
   return null;
 }
 
+function pendingAddSlotKey(locationId: string, spineSlot: number): string {
+  return `${locationId}\0${spineSlot}`;
+}
+
+function pendingAddLocationIds(keys: ReadonlySet<string>): Set<string> {
+  const ids = new Set<string>();
+  for (const key of keys) {
+    const sep = key.indexOf("\0");
+    ids.add(sep >= 0 ? key.slice(0, sep) : key);
+  }
+  return ids;
+}
+
 export default function UnitScreen(): JSX.Element {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { unitId } = useLocalSearchParams<{ unitId: string | string[] }>();
   const unitIdStr = resolveParam(unitId);
 
@@ -138,8 +153,13 @@ export default function UnitScreen(): JSX.Element {
 
   /** מיקומים שממתינים לביטול בזמן ש־add עדיין בדרך (מניעת race). */
   const pendingUndoLocationsRef = useRef<Set<string>>(new Set());
-    /** מיקומים עם בקשת `POST /shortage` בדרך — חוסם לחיצה כפולה על אותו עותק. */
-    const pendingAddLocationsRef = useRef<Set<string>>(new Set());
+  /**
+   * מפתח `locationId + slot` לבקשת `POST /shortage` בדרך.
+   * חוסם לחיצה כפולה על אותה שדרה, בלי לחסום עותק אחר באותו מיקום.
+   */
+  const pendingAddKeysRef = useRef<Set<string>>(new Set());
+  /** עולה בכל סימון חדש — refetch שתוזמן קודם לא דורס לחיצה שהתחילה אחריו. */
+  const pendingAddEpochRef = useRef(0);
   const openTimingReadyLoggedRef = useRef(false);
   const openTimingPaintLoggedRef = useRef(false);
 
@@ -224,23 +244,26 @@ export default function UnitScreen(): JSX.Element {
 
   const isStacksUnit = unit?.store_position === "stacks";
   const isDisplayUnit = unit?.store_position === "display";
+  const isHallwayUnit = unit?.store_position === "hallway";
+  /** גריד ערימות כמו תצוגה. בשולחן המסדרון בלי רישום מכירה. */
+  const isPileGrid = isDisplayUnit || isHallwayUnit;
   const isFlatSurface = unit != null && isFlatSurfacePosition(unit.store_position);
 
-  /** הצבירות של תצוגה/ערימות — רק ליחידות שמציגות אותן (מיון א-ב כבר ב־`allCellBooksMap`). */
+  /** הצבירות של תצוגה/שולחן — רק ליחידות שמציגות אותן (מיון א-ב כבר ב־`allCellBooksMap`). */
   const displayAggregatesAll = useMemo(
     () =>
-      isDisplayUnit ? aggregateDisplayBooksFromShelves(shelves, allCellBooksMap) : NO_AGGREGATES,
-    [isDisplayUnit, shelves, allCellBooksMap],
+      isPileGrid ? aggregateDisplayBooksFromShelves(shelves, allCellBooksMap) : NO_AGGREGATES,
+    [isPileGrid, shelves, allCellBooksMap],
   );
   /** בלי סינון פעיל הצבירה זהה לזו של כל הספרים — אין טעם למיין שוב. */
   const displayAggregatesFiltered = useMemo(
     () =>
-      !isDisplayUnit
+      !isPileGrid
         ? NO_AGGREGATES
         : !filtersActive
           ? displayAggregatesAll
           : aggregateDisplayBooksFromShelves(shelves, filteredCellBooks),
-    [isDisplayUnit, filtersActive, displayAggregatesAll, shelves, filteredCellBooks],
+    [isPileGrid, filtersActive, displayAggregatesAll, shelves, filteredCellBooks],
   );
 
   const stacksSetsAll = useMemo(
@@ -287,7 +310,7 @@ export default function UnitScreen(): JSX.Element {
          * מצב ביניים (לפני שהשרת התחייב), וניקוי ה־slot יגרום לטשטוש העותק הלא נכון.
          */
         const pending = new Set<string>([
-          ...pendingAddLocationsRef.current,
+          ...pendingAddLocationIds(pendingAddKeysRef.current),
           ...pendingUndoLocationsRef.current,
         ]);
         const next = reconcilePreferredGhostSlots(prev, counts, pending);
@@ -310,25 +333,25 @@ export default function UnitScreen(): JSX.Element {
     if (isStacksUnit) {
       return stacksSetsAll.length;
     }
-    if (isDisplayUnit) {
+    if (isPileGrid) {
       return displayAggregatesAll.length;
     }
     let count = 0;
     for (const shelf of shelves) for (const cell of shelf.cells) count += cell.books.length;
     return count;
-  }, [isStacksUnit, isDisplayUnit, stacksSetsAll, displayAggregatesAll, shelves]);
+  }, [isStacksUnit, isPileGrid, stacksSetsAll, displayAggregatesAll, shelves]);
 
   const matchedBookCount = useMemo(() => {
     if (isStacksUnit) {
       return stacksSetsFiltered.length;
     }
-    if (isDisplayUnit) {
+    if (isPileGrid) {
       return displayAggregatesFiltered.length;
     }
     let n = 0;
     for (const arr of filteredCellBooks.values()) n += arr.length;
     return n;
-  }, [isStacksUnit, isDisplayUnit, stacksSetsFiltered, displayAggregatesFiltered, filteredCellBooks]);
+  }, [isStacksUnit, isPileGrid, stacksSetsFiltered, displayAggregatesFiltered, filteredCellBooks]);
 
   useEffect(() => {
     if (!unitIdStr || isLoadingUnit || !unit || openTimingReadyLoggedRef.current) return;
@@ -375,9 +398,25 @@ export default function UnitScreen(): JSX.Element {
     pendingUndoLocationsRef.current.delete(locationId);
   }, []);
 
-    const clearPendingAdd = useCallback((locationId: string) => {
-      pendingAddLocationsRef.current.delete(locationId);
-    }, []);
+  const flushUnitRefetch = useCallback(() => {
+    if (pendingAddKeysRef.current.size > 0) return;
+    const epoch = pendingAddEpochRef.current;
+    void queryClient.cancelQueries({ queryKey: ["store-map", "unit"] }).then(() => {
+      if (pendingAddKeysRef.current.size > 0 || pendingAddEpochRef.current !== epoch) return;
+      void queryClient.invalidateQueries({
+        queryKey: ["store-map", "unit"],
+        refetchType: "active",
+      });
+    });
+  }, [queryClient]);
+
+  const clearPendingAdd = useCallback(
+    (locationId: string, spineSlot: number) => {
+      pendingAddKeysRef.current.delete(pendingAddSlotKey(locationId, spineSlot));
+      flushUnitRefetch();
+    },
+    [flushUnitRefetch],
+  );
 
   const runUndoShortage = useCallback(
     async (targets: StoreMapBook[]) => {
@@ -457,15 +496,17 @@ export default function UnitScreen(): JSX.Element {
         timer.mark("opened_undo_dialog");
         return;
       }
-        /** לחיצה כפולה על אותו עותק לפני שהבקשה הקודמת חזרה — מתעלמים. */
-        if (pendingAddLocationsRef.current.has(book.location_id)) {
+        /** לחיצה כפולה על אותה שדרה לפני שהבקשה הקודמת חזרה — מתעלמים. */
+        const slotKey = pendingAddSlotKey(book.location_id, spineSlot);
+        if (pendingAddKeysRef.current.has(slotKey)) {
           timer.mark("ignored_duplicate_tap");
           return;
         }
-        pendingAddLocationsRef.current.add(book.location_id);
+        pendingAddEpochRef.current += 1;
+        pendingAddKeysRef.current.add(slotKey);
         /**
          * `onMutate` של `useAddShortage` מעדכן `quantity_in_cell` + `is_pending_shortage`
-         * יחד ב־cache; אחרי הצלחה יש refetch של היחידה כדי למנוע drift.
+         * יחד ב־cache. refetch של היחידה מחכה שכל השדרות ברצף יסתיימו.
          */
         setGhostSlotsByLocation((prev) =>
           addPreferredGhostSlot(prev, book.location_id, spineSlot),
@@ -476,6 +517,7 @@ export default function UnitScreen(): JSX.Element {
             bookId: book.book_id,
             soldQuantity: 1,
             locationId: book.location_id,
+            deferUnitRefetch: true,
           });
           timer.mark("server_ack");
           if (pendingUndoLocationsRef.current.has(book.location_id)) {
@@ -496,7 +538,7 @@ export default function UnitScreen(): JSX.Element {
           clearPendingUndo(book.location_id);
           timer.mark("failed");
         } finally {
-          clearPendingAdd(book.location_id);
+          clearPendingAdd(book.location_id, spineSlot);
         }
       },
       [addShortage, cancelShelfShortage, clearPendingUndo, clearPendingAdd],
@@ -529,6 +571,21 @@ export default function UnitScreen(): JSX.Element {
     if (agg.totalQuantity <= 0) return;
     setSaleFor(agg);
   }, []);
+
+  /** שולחן מסדרון: לחיצה מסמנת עותק אחד כחוסר, כמו מדף רגיל. */
+  const onHallwayBookPress = useCallback(
+    (agg: DisplayBookAggregate) => {
+      const spot = agg.spots.find((s) => s.quantity_in_cell > 0 && !isLocationShortaged(s));
+      if (!spot) {
+        const shortedSpots = agg.spots.filter((s) => isLocationShortaged(s));
+        if (shortedSpots.length > 0) setUndoShortageTargets(shortedSpots);
+        return;
+      }
+      const { ghosts } = spineDisplayCounts(spot);
+      void addBookToShortage(spot, ghosts);
+    },
+    [addBookToShortage],
+  );
 
   const closeMove = () => {
     setMoveFor(null);
@@ -608,10 +665,10 @@ export default function UnitScreen(): JSX.Element {
           />
         ) : (
           <DisplayGrid
-            variant="display"
+            variant={isHallwayUnit ? "hallway" : "display"}
             aggregates={displayAggregatesFiltered}
             shortagedIds={EMPTY_SHORTAGED_IDS}
-            onAggregatePress={onDisplayBookPress}
+            onAggregatePress={isHallwayUnit ? onHallwayBookPress : onDisplayBookPress}
             onAggregateLongPress={(agg) => setDetailsFor(agg.representative)}
           />
         )}

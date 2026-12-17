@@ -138,7 +138,9 @@ export default function ShortageScreen(): JSX.Element {
   );
   /** טיוטת מחיר לפי `book_id` — כמה שורות חוסר יכולות לשתף אותו ספר. */
   const [priceDraft, setPriceDraft] = useState<Record<string, string>>({});
+  const [costPriceDraft, setCostPriceDraft] = useState<Record<string, string>>({});
   const [busyPriceBookId, setBusyPriceBookId] = useState<string | null>(null);
+  const [busyCostBookId, setBusyCostBookId] = useState<string | null>(null);
   const stockUpdateTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const queuedStockUpdatesRef = useRef(new Map<string, number>());
   const activeStockUpdatesRef = useRef(new Set<string>());
@@ -364,6 +366,39 @@ export default function ShortageScreen(): JSX.Element {
   const onPriceDraftChange = useCallback((bookId: string, value: string) => {
     setPriceDraft((prev) => ({ ...prev, [bookId]: value }));
   }, []);
+
+  const onCostPriceDraftChange = useCallback((bookId: string, value: string) => {
+    setCostPriceDraft((prev) => ({ ...prev, [bookId]: value }));
+  }, []);
+
+  const applyCostPrice = useCallback(
+    async (item: ShortageListItem) => {
+      if (busyCostBookId) return;
+      const raw =
+        costPriceDraft[item.book_id] !== undefined
+          ? costPriceDraft[item.book_id].trim()
+          : (item.book_cost_price ?? "").trim();
+      const costNum = raw === "" ? null : Number(raw.replace(",", "."));
+      if (costNum !== null && (Number.isNaN(costNum) || costNum < 0)) return;
+      try {
+        setBusyCostBookId(item.book_id);
+        const updated = await patchBook.mutateAsync({
+          id: item.book_id,
+          patch: { cost_price: costNum },
+        });
+        setCostPriceDraft((prev) => ({
+          ...prev,
+          [item.book_id]: updated.cost_price == null ? "" : String(updated.cost_price),
+        }));
+        void queryClient.invalidateQueries({ queryKey: ["shortage"] });
+      } catch {
+        Alert.alert(he.generic.errorTitle, he.shortage.costPriceAdjustFailed);
+      } finally {
+        setBusyCostBookId(null);
+      }
+    },
+    [busyCostBookId, costPriceDraft, patchBook, queryClient],
+  );
 
   const applyPrice = useCallback(
     async (item: ShortageListItem) => {
@@ -671,6 +706,14 @@ export default function ShortageScreen(): JSX.Element {
                 }
                 onPriceDraftChange={onPriceDraftChange}
                 onApplyPrice={(picked) => void applyPrice(picked)}
+                busyCostPrice={busyCostBookId === item.book_id}
+                costPriceDraft={
+                  costPriceDraft[item.book_id] !== undefined
+                    ? costPriceDraft[item.book_id]
+                    : (item.book_cost_price ?? "")
+                }
+                onCostPriceDraftChange={onCostPriceDraftChange}
+                onApplyCostPrice={(picked) => void applyCostPrice(picked)}
                 onStockChange={(picked, nextQty) => void applyStock(picked, nextQty)}
                 onMoveToOrder={(picked) => setMoveTarget(picked)}
                 onComplete={requestResolveShortage}

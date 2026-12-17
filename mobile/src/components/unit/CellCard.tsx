@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 4,
-    minHeight: 92,
+    minHeight: 188,
   },
   empty: {
     ...theme.typography.caption,

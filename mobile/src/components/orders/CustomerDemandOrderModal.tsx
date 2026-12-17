@@ -55,6 +55,7 @@ function stubBookFromOrderItem(item: OrderListItem): Book {
     author: item.book_author,
     supplier_id: item.catalog_supplier_id ?? item.supplier_id ?? "",
     price: item.book_price,
+    cost_price: null,
     stock_quantity: 0,
     reorder_threshold: 0,
     is_new: false,

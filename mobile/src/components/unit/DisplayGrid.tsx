@@ -13,7 +13,7 @@ interface DisplayItem {
   cellSummary: string;
 }
 
-export type DisplayGridVariant = "display" | "stacks";
+export type DisplayGridVariant = "display" | "stacks" | "hallway";
 
 interface Props {
   aggregates?: DisplayBookAggregate[];
@@ -70,9 +70,14 @@ export function DisplayGrid({
   }, [aggregates]);
 
   const sectionTitle =
-    variant === "stacks" ? he.unit.stacksGridTitle : he.unit.displayGridTitle;
+    variant === "stacks"
+      ? he.unit.stacksGridTitle
+      : variant === "hallway"
+        ? he.unit.hallwayGridTitle
+        : he.unit.displayGridTitle;
 
-  const copiesLabel = he.unit.displayGridCopies;
+  const copiesLabel =
+    variant === "hallway" ? he.unit.hallwayGridCopies : he.unit.displayGridCopies;
 
   if (variant === "stacks") {
     return (

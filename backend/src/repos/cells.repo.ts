@@ -69,7 +69,7 @@ async function defaultCapacityForShelf(shelfId: string): Promise<number> {
     [shelfId],
   );
   const pos = rows[0]?.store_position;
-  if (pos === "display" || pos === "stacks") return DISPLAY_OR_STACKS_CAPACITY;
+  if (pos === "display" || pos === "stacks" || pos === "hallway") return DISPLAY_OR_STACKS_CAPACITY;
   return DEFAULT_CELL_CAPACITY;
 }
 

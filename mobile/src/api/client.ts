@@ -21,15 +21,17 @@ function isPrivateLanHost(hostname: string): boolean {
   return false;
 }
 
-/** Chrome חוסם בקשות מ־`localhost` (Expo Web) ל־IP ברשת מקומית — Private Network Access. */
+/** Web בפיתוח: `127.0.0.1` / IP LAN → `localhost` (PNA / אחידות עם Expo Web). */
 function rewriteLanToLocalhostForWebDev(url: string): string {
   if (!__DEV__ || Platform.OS !== "web") return url;
   try {
     const normalized = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(url) ? url : `http://${url}`;
     const parsed = new URL(normalized);
-    if (!isPrivateLanHost(parsed.hostname)) return url;
-    parsed.hostname = "localhost";
-    return parsed.toString();
+    if (parsed.hostname === "127.0.0.1" || isPrivateLanHost(parsed.hostname)) {
+      parsed.hostname = "localhost";
+      return parsed.toString();
+    }
+    return url;
   } catch {
     return url;
   }
@@ -85,13 +87,15 @@ export const API_BASE_URL = rewriteForAndroidEmulator(
   rewriteLanToLocalhostForWebDev(afterProdFallback),
 );
 
-const resolvedKey = firstNonBlank(extra?.apiKey ?? undefined, process.env.EXPO_PUBLIC_API_KEY);
+const resolvedKey = __DEV__
+  ? firstNonBlank(process.env.EXPO_PUBLIC_API_KEY, extra?.apiKey ?? undefined)
+  : firstNonBlank(extra?.apiKey ?? undefined, process.env.EXPO_PUBLIC_API_KEY);
 const apiKey = resolvedKey ?? (!__DEV__ ? PRODUCTION_API_KEY : undefined);
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
   /** Local dev: fail fast; Render cold-start may need longer in production builds. */
-  timeout: __DEV__ ? 12_000 : 45_000,
+  timeout: __DEV__ ? 30_000 : 45_000,
 });
 
 if (apiKey) {

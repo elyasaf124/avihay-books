@@ -92,6 +92,7 @@ export function BookDetailModal({
       topic: b?.topic ?? "",
       supplierName: supplier?.name ?? "",
       price: b?.price ?? storeMapBook?.price ?? null,
+      costPrice: b?.cost_price ?? null,
       stock: b?.stock_quantity ?? null,
       isNew: (b?.is_new ?? storeMapBook?.is_new) === true,
       supplierColor:
@@ -141,6 +142,14 @@ export function BookDetailModal({
             {display.price !== null ? (
               <Field label={he.bookDetail.price} value={`₪ ${display.price}`} />
             ) : null}
+            <Field
+              label={he.bookDetail.costPrice}
+              value={
+                display.costPrice != null && display.costPrice !== ""
+                  ? `₪ ${display.costPrice}`
+                  : "—"
+              }
+            />
             {display.stock !== null ? (
               <Field label={he.bookDetail.stock} value={`${display.stock}`} />
             ) : null}

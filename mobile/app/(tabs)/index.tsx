@@ -3,7 +3,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sty
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
-import type { Book } from "@avihay-books/shared";
+import type { Book, BookLocationExpanded, BookWithLocations } from "@avihay-books/shared";
 import { StoreMap, storeMapSummaryToDisplayUnits } from "../../src/components/StoreMap";
 import { SearchBar } from "../../src/components/SearchBar";
 import { BookDetailModal } from "../../src/components/BookDetailModal";
@@ -35,6 +35,63 @@ function normalize(s: string): string {
   return s.trim().toLowerCase();
 }
 
+function fill(template: string, vars: Record<string, string>): string {
+  return Object.entries(vars).reduce((s, [k, v]) => s.replaceAll(`{{${k}}}`, v), template);
+}
+
+function bookLocations(book: Book): BookLocationExpanded[] | null {
+  const locs = (book as BookWithLocations).locations;
+  return Array.isArray(locs) ? locs : null;
+}
+
+function locationCellLabel(loc: BookLocationExpanded): string {
+  return `${he.unit.cellLabel} ${loc.cell_name}`;
+}
+
+function SearchHitDetails({
+  book,
+  supplierName,
+}: {
+  book: Book;
+  supplierName: string | null;
+}): JSX.Element {
+  const locations = bookLocations(book);
+  const dash = he.home.searchNoValue;
+  const storeQty = locations
+    ? locations.reduce((sum, loc) => sum + Number(loc.quantity_in_cell), 0)
+    : null;
+  const warehouseQty =
+    locations == null
+      ? Number(book.stock_quantity)
+      : Math.max(0, Number(book.stock_quantity) - (storeQty ?? 0));
+
+  return (
+    <View style={styles.searchDetails}>
+      <Text style={styles.searchMeta}>
+        {fill(he.home.searchSupplier, { name: supplierName?.trim() || dash })}
+      </Text>
+      <Text style={styles.searchMeta}>{he.home.searchLocationLabel}</Text>
+      {locations && locations.length > 0 ? (
+        locations.map((loc) => (
+          <Text key={loc.id} style={styles.searchMeta}>
+            {fill(he.home.searchLocationLine, {
+              path: locationCellLabel(loc),
+              qty: String(loc.quantity_in_cell),
+            })}
+          </Text>
+        ))
+      ) : (
+        <Text style={styles.searchMeta}>{dash}</Text>
+      )}
+      <Text style={styles.searchMeta}>
+        {fill(he.home.searchStoreQty, { qty: storeQty == null ? dash : String(storeQty) })}
+        {" · "}
+        {fill(he.home.searchWarehouseQty, { qty: String(warehouseQty) })}
+      </Text>
+    </View>
+  );
+}
+
 function ordersDashboardSubtitle(pending: number, sent: number): string {
   if (pending === 0 && sent === 0) return he.home.statsOrdersSubtitleNonePending;
   const parts: string[] = [];
@@ -50,6 +107,11 @@ export default function HomeScreen(): JSX.Element {
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const { filters, setFilters } = useStoreMapFilters();
   const suppliers = useSuppliersWithFallback();
+  const supplierNameById = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const supplier of suppliers) names.set(supplier.id, supplier.name);
+    return names;
+  }, [suppliers]);
 
   const openUnit = (unitId: string) => {
     startUnitOpenTiming(unitId, "home");
@@ -266,6 +328,10 @@ export default function HomeScreen(): JSX.Element {
                     <Text style={styles.searchMeta}>
                       {item.author} · ₪ {item.price}
                     </Text>
+                    <SearchHitDetails
+                      book={item}
+                      supplierName={supplierNameById.get(item.supplier_id) ?? null}
+                    />
                   </Pressable>
                 )}
               />
@@ -415,7 +481,8 @@ const styles = StyleSheet.create({
     textAlign: "left",
     paddingVertical: theme.spacing.md,
   },
-  searchRow: { paddingVertical: theme.spacing.sm },
+  searchRow: { paddingVertical: theme.spacing.sm, gap: theme.spacing.xs },
+  searchDetails: { gap: 2 },
   searchTitle: {
     ...theme.typography.bodyLg,
     color: theme.colors.onSurface,

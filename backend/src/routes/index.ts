@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { suppliersRouter } from "./suppliers.js";
 import { booksRouter } from "./books.js";
+import { inventoryReportRouter } from "./inventoryReport.js";
 import { shelvingUnitsRouter } from "./shelvingUnits.js";
 import { bookLocationsRouter } from "./bookLocations.js";
 import { shortageRouter } from "./shortage.js";
@@ -35,6 +36,7 @@ apiRouter.use("/dashboard", dashboardRouter);
 apiRouter.use("/store-map", storeMapRouter);
 apiRouter.use("/suppliers", suppliersRouter);
 apiRouter.use("/books", booksRouter);
+apiRouter.use("/inventory-report", inventoryReportRouter);
 apiRouter.use("/shelving-units", shelvingUnitsRouter);
 apiRouter.use("/book-locations", bookLocationsRouter);
 apiRouter.use("/shortage", shortageRouter);

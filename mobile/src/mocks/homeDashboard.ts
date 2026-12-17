@@ -425,6 +425,7 @@ function distinctBooks(): Book[] {
       author: spec.author,
       supplier_id: uid(spec.supplier),
       price: spec.price,
+      cost_price: null,
       stock_quantity: spec.stock,
       reorder_threshold: 2,
       is_new: spec.isNew ?? false,
