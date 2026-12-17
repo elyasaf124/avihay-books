@@ -126,6 +126,7 @@ export default function AddRemoveScreen(): JSX.Element {
   /** מזהה מיקום לעדכון משולב, או `null` לעדכון מלאי מחסן בלבד. */
   const [locationByBook, setLocationByBook] = useState<Record<string, string | null>>({});
   const [priceDraft, setPriceDraft] = useState<Record<string, string>>({});
+  const [costPriceDraft, setCostPriceDraft] = useState<Record<string, string>>({});
   /** טקסט בשדה «כמה להוסיף למלאי» לפי `book.id`. */
   const [stockBulkDraft, setStockBulkDraft] = useState<Record<string, string>>({});
 
@@ -340,6 +341,7 @@ export default function AddRemoveScreen(): JSX.Element {
     if (!supplierId) {
       setLocationByBook((p) => (Object.keys(p).length ? {} : p));
       setPriceDraft((p) => (Object.keys(p).length ? {} : p));
+      setCostPriceDraft((p) => (Object.keys(p).length ? {} : p));
       setStockBulkDraft((p) => (Object.keys(p).length ? {} : p));
       return;
     }
@@ -349,6 +351,7 @@ export default function AddRemoveScreen(): JSX.Element {
     if (booksData.length === 0) {
       setLocationByBook((p) => (Object.keys(p).length === 0 ? p : {}));
       setPriceDraft((p) => (Object.keys(p).length === 0 ? p : {}));
+      setCostPriceDraft((p) => (Object.keys(p).length === 0 ? p : {}));
       setStockBulkDraft((p) => (Object.keys(p).length === 0 ? p : {}));
       return;
     }
@@ -375,6 +378,19 @@ export default function AddRemoveScreen(): JSX.Element {
       const merged: Record<string, string> = {};
       for (const b of booksData) {
         merged[b.id] = prev[b.id] ?? String(b.price);
+        if (!(b.id in prev)) changed = true;
+      }
+      for (const k of Object.keys(prev)) {
+        if (!validIds.has(k)) changed = true;
+      }
+      return changed ? merged : prev;
+    });
+    setCostPriceDraft((prev) => {
+      let changed = false;
+      const merged: Record<string, string> = {};
+      for (const b of booksData) {
+        merged[b.id] =
+          prev[b.id] ?? (b.cost_price == null || b.cost_price === "" ? "" : String(b.cost_price));
         if (!(b.id in prev)) changed = true;
       }
       for (const k of Object.keys(prev)) {
@@ -602,6 +618,27 @@ export default function AddRemoveScreen(): JSX.Element {
       }
     },
     [patchBook, priceDraft],
+  );
+
+  const applyCostPrice = useCallback(
+    async (book: BookWithLocations) => {
+      const raw = costPriceDraft[book.id]?.trim() ?? "";
+      const num = raw === "" ? null : Number(raw.replace(",", "."));
+      if (num !== null && (Number.isNaN(num) || num < 0)) return;
+      try {
+        setBusyBookId(book.id);
+        const updated = await patchBook.mutateAsync({ id: book.id, patch: { cost_price: num } });
+        setCostPriceDraft((p) => ({
+          ...p,
+          [book.id]: updated.cost_price == null ? "" : String(updated.cost_price),
+        }));
+      } catch {
+        Alert.alert(he.generic.errorTitle, he.addRemove.costPriceAdjustFailed);
+      } finally {
+        setBusyBookId(null);
+      }
+    },
+    [patchBook, costPriceDraft],
   );
 
   const applyToggleIsNew = useCallback(
@@ -1331,6 +1368,27 @@ export default function AddRemoveScreen(): JSX.Element {
                           <Text style={styles.applyPriceText}>{he.addRemove.applyPrice}</Text>
                         </Pressable>
                       </View>
+                      <Text style={styles.dimLabel}>{he.addRemove.tableHeaderCostPrice}</Text>
+                      <View style={styles.priceRow}>
+                        <TextInput
+                          ref={(node) => {
+                            const key = `${book.id}:cost_price`;
+                            if (node) inputRefs.current.set(key, node);
+                            else inputRefs.current.delete(key);
+                          }}
+                          value={costPriceDraft[book.id] ?? ""}
+                          onChangeText={(t) => setCostPriceDraft((p) => ({ ...p, [book.id]: t }))}
+                          onFocus={() => onInputFocus(`${book.id}:cost_price`)}
+                          keyboardType="decimal-pad"
+                          style={styles.priceInput}
+                        />
+                        <Pressable
+                          style={styles.applyPriceBtn}
+                          onPress={() => void applyCostPrice(book)}
+                        >
+                          <Text style={styles.applyPriceText}>{he.addRemove.applyCostPrice}</Text>
+                        </Pressable>
+                      </View>
                     </View>
                   );
                 }}
@@ -1578,6 +1636,10 @@ export default function AddRemoveScreen(): JSX.Element {
               patch: patch as unknown as Record<string, unknown>,
             });
             setPriceDraft((p) => ({ ...p, [editBook.id]: String(updated.price) }));
+            setCostPriceDraft((p) => ({
+              ...p,
+              [editBook.id]: updated.cost_price == null ? "" : String(updated.cost_price),
+            }));
             setEditBook(null);
           } catch {
             Alert.alert(he.generic.errorTitle, he.addRemove.editBookFailed);
@@ -1647,6 +1709,7 @@ interface NewBookFormState {
   author: string;
   supplier_id: string;
   price: string;
+  cost_price: string;
   stock_quantity: string;
   reorder_threshold: string;
   topic: string;
@@ -1688,6 +1751,7 @@ function NewBookModal({
     author: string;
     supplier_id: string;
     price: number;
+    cost_price: number | null;
     stock_quantity: number;
     reorder_threshold: number;
     topic: string;
@@ -1703,6 +1767,7 @@ function NewBookModal({
     author: "",
     supplier_id: fallbackSupplier,
     price: "",
+    cost_price: "",
     stock_quantity: "0",
     reorder_threshold: "2",
     topic: "",
@@ -1717,6 +1782,7 @@ function NewBookModal({
       author: "",
       supplier_id: defaultSupplierId ?? fallbackSupplier,
       price: "",
+      cost_price: "",
       stock_quantity: "0",
       reorder_threshold: "2",
       topic: "",
@@ -1809,6 +1875,12 @@ function NewBookModal({
                 value={form.price}
                 keyboardType="decimal-pad"
                 onChangeText={(price) => setForm((s) => ({ ...s, price }))}
+              />
+              <LabeledInput
+                label={he.addRemove.fieldCostPrice}
+                value={form.cost_price}
+                keyboardType="decimal-pad"
+                onChangeText={(cost_price) => setForm((s) => ({ ...s, cost_price }))}
               />
               <LabeledInput
                 label={he.addRemove.fieldStock}
@@ -1919,6 +1991,8 @@ function NewBookModal({
                   disabled={submitting}
                   onPress={() => {
                     const priceNum = Number(String(form.price).replace(",", "."));
+                    const costRaw = String(form.cost_price).trim();
+                    const costNum = costRaw === "" ? null : Number(costRaw.replace(",", "."));
                     const stockNum = Number.parseInt(form.stock_quantity, 10);
                     const reorderNum = Number.parseInt(form.reorder_threshold, 10);
                     const titleClean = form.title.trim();
@@ -1935,6 +2009,7 @@ function NewBookModal({
                       !authorClean ||
                       !form.supplier_id ||
                       Number.isNaN(priceNum) ||
+                      (costNum !== null && (Number.isNaN(costNum) || costNum < 0)) ||
                       Number.isNaN(stockNum) ||
                       Number.isNaN(reorderNum) ||
                       stockNum < 0 ||
@@ -1951,6 +2026,7 @@ function NewBookModal({
                       author: authorClean,
                       supplier_id: form.supplier_id,
                       price: priceNum,
+                      cost_price: costNum,
                       stock_quantity: stockNum,
                       reorder_threshold: reorderNum,
                       topic: topicClean,

@@ -53,15 +53,15 @@ export function planShelfFill(slots: ShelfSlot[], receivedQty: number): ShelfFil
   };
 }
 
-/** יתרת הזמנה אחרי קליטה: מלא → הושלם, חלקי או אפס → ממתין. */
+/** יתרת הזמנה אחרי קליטה: מלא או עודף → הושלם, חלקי או אפס → ממתין. */
 export function planIntakeOrder(orderedQty: number, receivedQty: number): IntakeOrderPlan {
   if (!Number.isInteger(orderedQty) || orderedQty < 1) {
     throw new Error("invalid_ordered");
   }
-  if (!Number.isInteger(receivedQty) || receivedQty < 0 || receivedQty > orderedQty) {
+  if (!Number.isInteger(receivedQty) || receivedQty < 0) {
     throw new Error("invalid_received");
   }
   if (receivedQty === 0) return { outcome: "reset_pending", quantity: orderedQty };
-  if (receivedQty === orderedQty) return { outcome: "complete" };
+  if (receivedQty >= orderedQty) return { outcome: "complete" };
   return { outcome: "partial_pending", quantity: orderedQty - receivedQty };
 }

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import type { StoreMapUnitSummary, StorePosition } from "@avihay-books/shared";
@@ -19,8 +19,12 @@ import {
   storeMapUnitKey,
   useStoreMapSummary,
 } from "../../src/api/storeMap";
+import { classifyStoreMapFailure } from "../../src/api/apiDiagnostics";
+import { apiPublicBaseHost } from "../../src/api/client";
 import { mockStoreMapSummary } from "../../src/mocks/homeDashboard";
 import { markUnitOpen, startUnitOpenTiming } from "../../src/utils/unitOpenTiming";
+import { useSuppliersWithFallback } from "../../src/api/unit";
+import { InventoryReportModal } from "../../src/components/inventory/InventoryReportModal";
 
 /** מסך מלאי: רשימת כל ארונות החנות עם סיכום מדפים/תאים/כותרים והקשר ל־`unit/[unitId]`. */
 
@@ -33,6 +37,7 @@ const POSITION_LABEL: Record<StorePosition, string> = {
   stacks: he.units.stacks,
   pocket: he.units.pocket,
   brochure: he.units.brochure,
+  hallway: he.units.hallway,
 };
 
 interface UnitCardModel {
@@ -46,6 +51,8 @@ export default function InventoryScreen(): JSX.Element {
   const router = useRouter();
   const queryClient = useQueryClient();
   const query = useStoreMapSummary();
+  const suppliers = useSuppliersWithFallback();
+  const [reportOpen, setReportOpen] = useState(false);
 
   const openUnit = (unitId: string) => {
     startUnitOpenTiming(unitId, "inventory");
@@ -62,6 +69,27 @@ export default function InventoryScreen(): JSX.Element {
   };
 
   const isOffline = query.isError;
+  const failureKind = query.isError ? classifyStoreMapFailure(query.error) : null;
+  const offlineDetail =
+    failureKind === "auth"
+      ? he.home.offlineBannerAuth
+      : failureKind === "timeout"
+        ? he.home.offlineDetailTimeout
+        : failureKind === "network"
+          ? he.home.offlineDetailNetwork
+          : failureKind === "server"
+            ? he.home.offlineDetailServer
+            : failureKind === "notFound"
+              ? he.home.offlineDetailNotFound
+              : null;
+  const offlineHost = apiPublicBaseHost();
+
+  useFocusEffect(
+    useCallback(() => {
+      if (query.isError) void query.refetch();
+    }, [query.isError, query.refetch]),
+  );
+
   const rawSummary =
     query.data != null && !query.isError ? query.data : mockStoreMapSummary();
 
@@ -92,15 +120,38 @@ export default function InventoryScreen(): JSX.Element {
   return (
     <View style={styles.screen}>
       {isOffline ? (
-        <View style={styles.offlineBanner}>
+        <Pressable
+          onPress={() => void query.refetch()}
+          style={styles.offlineBanner}
+          accessibilityRole="button"
+          accessibilityLabel={he.home.retry}
+        >
           <Ionicons name="cloud-offline-outline" size={16} color={theme.colors.onErrorContainer} />
-          <Text style={styles.offlineText}>{he.inventory.offlineBanner}</Text>
-        </View>
+          <View style={styles.offlineBannerBody}>
+            <Text style={styles.offlineText}>{he.inventory.offlineBanner}</Text>
+            {offlineDetail ? <Text style={styles.offlineSub}>{offlineDetail}</Text> : null}
+            {offlineHost ? (
+              <Text style={styles.offlineSub}>
+                {he.home.offlineHostLabel}: {offlineHost}
+              </Text>
+            ) : null}
+            <Text style={styles.offlineRetry}>{he.home.retry}</Text>
+          </View>
+        </Pressable>
       ) : null}
 
       <View style={styles.header}>
         <Text style={styles.title}>{he.inventory.title}</Text>
         <Text style={styles.subtitle}>{he.inventory.subtitle}</Text>
+        <Pressable
+          onPress={() => setReportOpen(true)}
+          style={({ pressed }) => [styles.reportBtn, pressed && styles.cardPressed]}
+          accessibilityRole="button"
+          accessibilityLabel={he.inventory.reportButton}
+        >
+          <Ionicons name="document-text-outline" size={18} color={theme.colors.onPrimary} />
+          <Text style={styles.reportBtnText}>{he.inventory.reportButton}</Text>
+        </Pressable>
         <View style={styles.totalsRow}>
           <TotalPill
             icon="library-outline"
@@ -200,6 +251,11 @@ export default function InventoryScreen(): JSX.Element {
           )}
         />
       )}
+      <InventoryReportModal
+        visible={reportOpen}
+        suppliers={suppliers}
+        onClose={() => setReportOpen(false)}
+      />
     </View>
   );
 }
@@ -241,16 +297,28 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.errorContainer,
     paddingVertical: theme.spacing.sm,
     paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radius.full,
+    borderRadius: theme.radius.md,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: theme.spacing.sm,
   },
+  offlineBannerBody: { flex: 1, gap: theme.spacing.xs },
   offlineText: {
     ...theme.typography.labelMd,
     color: theme.colors.onErrorContainer,
-    flex: 1,
     textAlign: "left",
+  },
+  offlineSub: {
+    ...theme.typography.bodySm,
+    color: theme.colors.onErrorContainer,
+    textAlign: "left",
+    opacity: 0.95,
+  },
+  offlineRetry: {
+    ...theme.typography.labelMd,
+    color: theme.colors.primary,
+    textAlign: "left",
+    textDecorationLine: "underline",
   },
   header: {
     paddingHorizontal: theme.spacing.marginMobile,
@@ -267,6 +335,22 @@ const styles = StyleSheet.create({
     ...theme.typography.bodyMd,
     color: theme.colors.onSurfaceVariant,
     textAlign: "left",
+  },
+  reportBtn: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.radius.full,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    marginTop: theme.spacing.xs,
+  },
+  reportBtnText: {
+    ...theme.typography.labelMd,
+    color: theme.colors.onPrimary,
+    letterSpacing: 0,
   },
   totalsRow: {
     flexDirection: "row",

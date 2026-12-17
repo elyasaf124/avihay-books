@@ -20,8 +20,8 @@ interface Props {
 
 const SCROLL_OVERFLOW_THRESHOLD = 2;
 /** מידות פנימיות של השדרה לפי הסגנון — קבועות, ולכן אין צורך למדוד ב־`onLayout`. */
-const SPINE_INNER_W = 24; // width 28 − paddingHorizontal*2
-const SPINE_INNER_H = 128; // height 140 − paddingVertical*2
+const SPINE_INNER_W = 36; // width 40 − paddingHorizontal*2
+const SPINE_INNER_H = 172; // height 188 − paddingVertical*2
 
 /**
  * כיוון הקריאה לפי התו החזק הראשון.
@@ -193,10 +193,10 @@ export const BookSpine = memo(BookSpineImpl);
 
 const styles = StyleSheet.create({
   spine: {
-    width: 28,
-    height: 140,
+    width: 40,
+    height: 188,
     borderRadius: 4,
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: 2,
     alignItems: "center",
     justifyContent: "center",
@@ -210,8 +210,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   /**
-   * שתי הגרסאות חולקות אותה גאומטריה: תיבה של 128×24 שמסובבת -90°,
-   * כך שרוחב הטקסט (שורה אחת) לא נחתך על ידי רוחב השדרה (28px).
+   * שתי הגרסאות חולקות אותה גאומטריה: תיבה של 172×36 שמסובבת -90°,
+   * כך שרוחב הטקסט (שורה אחת) לא נחתך על ידי רוחב השדרה (40px).
    */
   titleTrackStatic: {
     width: SPINE_INNER_H,
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: "#ffffff",
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: "600",
     textAlign: "center",
     fontFamily: theme.fontFamily.semibold,
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   },
   newBadgeText: {
     color: theme.colors.onSecondaryFixed,
-    fontSize: 8,
+    fontSize: 10,
     fontWeight: "700",
   },
   dimmed: {

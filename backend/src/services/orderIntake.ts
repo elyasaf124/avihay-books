@@ -15,6 +15,7 @@ export type IntakePreviewLine = {
   manual_book_title: string | null;
   book_title: string;
   book_author: string | null;
+  book_price: string | null;
   ordered_qty: number;
   cells: IntakeCell[];
 };
@@ -41,6 +42,7 @@ type RawLine = {
   demand_qty: number;
   book_title: string;
   book_author: string | null;
+  book_price: string | null;
 };
 
 function lineKey(bookId: string | null, manualTitle: string | null): string {
@@ -103,7 +105,8 @@ SELECT
   COALESCE(i.inventory_qty, 0)::int AS inventory_qty,
   COALESCE(d.demand_qty, 0)::int AS demand_qty,
   COALESCE(b.title, COALESCE(i.manual_book_title, d.manual_book_title), '') AS book_title,
-  COALESCE(b.author, i.manual_book_author) AS book_author
+  COALESCE(b.author, i.manual_book_author) AS book_author,
+  b.price::text AS book_price
 FROM inv i
 FULL OUTER JOIN demand d ON i.line_key = d.line_key
 LEFT JOIN books b ON b.id = COALESCE(i.book_id, d.book_id)
@@ -162,6 +165,7 @@ function toPreview(lines: RawLine[], cells: Map<string, IntakeCell[]>): IntakePr
       manual_book_title: line.manual_book_title,
       book_title: line.book_title,
       book_author: line.book_author,
+      book_price: line.book_price,
       ordered_qty: line.inventory_qty + line.demand_qty,
       cells: line.book_id ? (cells.get(line.book_id) ?? []) : [],
     })),

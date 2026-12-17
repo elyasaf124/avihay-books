@@ -370,6 +370,7 @@ async function main(): Promise<void> {
     { key: "display", name: "ארון תצוגה", position: "display", has_sides: false, is_display_unit: true, display_order: 6 },
     { key: "pocket", name: "ספרי כיס", position: "pocket", has_sides: false, is_display_unit: false, display_order: 7 },
     { key: "brochure", name: "סטנד חוברות", position: "brochure", has_sides: false, is_display_unit: false, display_order: 8 },
+    { key: "hallway", name: "שולחן מסדרון", position: "hallway", has_sides: false, is_display_unit: false, display_order: 9 },
   ];
   for (const u of unitDefs) {
     const id = deterministicUuid("unit", u.key);
@@ -500,6 +501,24 @@ async function main(): Promise<void> {
     const shId = await ensureShelf("unit", unitIds.brochure!, n, `מדף ${n}`);
     await ensureCell(shId, 1, truncateCellName(`חוברת ${n}`, 0, report.warnings), DEFAULT_CAPACITY);
   }
+
+  // מזהים קבועים כמו במיגרציה 041 — בלי מונה shelf/cell, כדי לא להזיז מדפים קיימים.
+  const hallwayShelfId = deterministicUuid("hallway-shelf", "1");
+  const hallwayCellId = deterministicUuid("hallway-cell", "1");
+  await upsertShelf({
+    id: hallwayShelfId,
+    unit_id: unitIds.hallway!,
+    side_id: null,
+    shelf_number: 1,
+    label: "משטח מסדרון",
+  });
+  await upsertCell({
+    id: hallwayCellId,
+    shelf_id: hallwayShelfId,
+    cell_number: 1,
+    cell_name: "מסדרון",
+    capacity: 200,
+  });
 
   async function resolveCellId(r: ExcelInvRow): Promise<string | null> {
     if (!r.wall) {
@@ -653,6 +672,7 @@ async function main(): Promise<void> {
       author: g.author,
       supplier_id: supplierIdByName.get(g.supplier)!,
       price: g.price,
+      cost_price: null,
       stock_quantity: stock,
       reorder_threshold: 0,
       is_new: isNew,

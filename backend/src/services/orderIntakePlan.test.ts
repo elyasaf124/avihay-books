@@ -67,4 +67,8 @@ describe("planIntakeOrder", () => {
   test("nothing arrived keeps the quantity and resets to pending", () => {
     assert.deepEqual(planIntakeOrder(4, 0), { outcome: "reset_pending", quantity: 4 });
   });
+
+  test("more than ordered still completes the line", () => {
+    assert.deepEqual(planIntakeOrder(4, 6), { outcome: "complete" });
+  });
 });

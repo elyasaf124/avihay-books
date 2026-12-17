@@ -49,6 +49,11 @@ export interface AddShortagePayload {
   soldQuantity?: number;
   /** מזהה `book_locations` — נשמר בשרת על רשומת החוסר לטשטוש במפת החנות. */
   locationId?: string;
+  /**
+   * כשכמה עותקים מסומנים ברצף, המסך מרענן את היחידה פעם אחת בסוף.
+   * בלי זה כל הצלחה דורסת את ה־cache האופטימי באמצע הרצף.
+   */
+  deferUnitRefetch?: boolean;
 }
 
 export function useAddShortage() {
@@ -62,8 +67,9 @@ export function useAddShortage() {
       });
       return data;
     },
-    onMutate: (vars) => {
+    onMutate: async (vars) => {
       if (vars.locationId) {
+        await client.cancelQueries({ queryKey: ["store-map", "unit"] });
         adjustStoreMapLocationShortage(
           client,
           vars.locationId,
@@ -82,11 +88,13 @@ export function useAddShortage() {
          * ה־optimistic update הוריד עותק שלא קיים. refetch מלא מיישר את ה־cache.
          */
         if (status === 409) {
-          void client.invalidateQueries({
-            queryKey: ["store-map", "unit"],
-            refetchType: "active",
-          });
-          softInvalidateStoreMap(client);
+          if (!vars.deferUnitRefetch) {
+            void client.invalidateQueries({
+              queryKey: ["store-map", "unit"],
+              refetchType: "active",
+            });
+            softInvalidateStoreMap(client);
+          }
           return;
         }
         adjustStoreMapLocationShortage(
@@ -97,7 +105,7 @@ export function useAddShortage() {
       }
     },
     onSuccess: async (data, vars) => {
-      if (vars.locationId) {
+      if (vars.locationId && !vars.deferUnitRefetch) {
         /** סנכרון מול השרת — מונע drift בין qty ל־ghost אחרי לחיצות מהירות. */
         void client.invalidateQueries({
           queryKey: ["store-map", "unit"],

@@ -250,6 +250,7 @@ export interface CreateBookPayload {
   author: string;
   supplier_id: string;
   price: number;
+  cost_price?: number | null;
   stock_quantity: number;
   reorder_threshold: number;
   topic: string;

@@ -28,6 +28,8 @@ export interface Book {
   author: string | null;
   supplier_id: UUID;
   price: string | null;
+  /** מחיר עלות מהספק. `null` כשעוד לא הוזן. */
+  cost_price: string | null;
   stock_quantity: number;
   reorder_threshold: number;
   is_new: boolean;
@@ -84,6 +86,10 @@ export interface BookLocation {
 /** מיקום ספר עם שם תא — לתצוגה במסך עדכון מלאי. */
 export interface BookLocationExpanded extends BookLocation {
   cell_name: string;
+  /** שם הארון — קיים כשהשאילתה מצטרפת למבנה החנות. */
+  unit_name?: string | null;
+  side_label?: SideLabel | null;
+  shelf_number?: number | null;
 }
 
 /** ספר עם כל רשומות המיקום (תגובת `GET /books?expand=locations`). */
@@ -295,6 +301,7 @@ export interface ShortageListItem {
   shelf_stock_in_cell: number | null;
   book_reorder_threshold: number;
   book_price: string | null;
+  book_cost_price: string | null;
   supplier_id: UUID;
   supplier_name: string;
   supplier_color: string;
@@ -401,6 +408,73 @@ export interface OrdersBySupplierGroup {
   supplier_color: string;
   supplier_email: string | null;
   orders: OrderListItem[];
+}
+
+/** כותרת מסמך דוח מלאי: מצב מלאי או הצעת מחיר. */
+export type InventoryReportDocumentTitle = "inventory" | "quote";
+
+/** עמודות שאפשר להסתיר בדוח. */
+export type InventoryReportColumnKey =
+  | "book"
+  | "topic"
+  | "supplier"
+  | "price"
+  | "cost_price"
+  | "store"
+  | "warehouse"
+  | "quantity"
+  | "cells";
+
+/** גוף בקשה משותף ל־`JSON` ולקובץ `xlsx`. */
+export interface InventoryReportRequest {
+  supplierIds: string[];
+  topics: string[];
+  cellIds: string[];
+  priceMin: number | null;
+  priceMax: number | null;
+  /** כשדולק — מתעלם מבחירת התאים וכולל גם ספרים שבמחסן בלבד. */
+  allInventory: boolean;
+  splitWarehouseStore: boolean;
+  includeAuthor: boolean;
+  documentTitle: InventoryReportDocumentTitle;
+  /** עמודות שלא יופיעו בתצוגה ובקבצים. */
+  hiddenColumns: InventoryReportColumnKey[];
+}
+
+export interface InventoryReportCellOption {
+  id: UUID;
+  cell_name: string;
+  unit_name: string;
+}
+
+export interface InventoryReportOptions {
+  cells: InventoryReportCellOption[];
+  topics: string[];
+}
+
+export interface InventoryReportRow {
+  book_id: UUID;
+  title: string;
+  author: string | null;
+  topic: string;
+  supplier_name: string;
+  price: string | null;
+  cost_price: string | null;
+  stock_quantity: number;
+  /** עותקים על המדף — בכל התאים, או רק בתאים שנבחרו. */
+  store_qty: number;
+  /** מלאי כולל פחות מה שכבר על מדף כלשהו. */
+  warehouse_qty: number;
+  cell_names: string;
+}
+
+export interface InventoryReport {
+  rows: InventoryReportRow[];
+  title_count: number;
+  copy_count: number;
+  filter_summary: string;
+  /** תאריך מוכן לתצוגה, לפי שעון ישראל. */
+  generated_on: string;
 }
 
 /** קבוצת הזמנות לפי לקוח (שם + טלפון) לתצוגה בלשוניות לקוח / וואטסאפ. */

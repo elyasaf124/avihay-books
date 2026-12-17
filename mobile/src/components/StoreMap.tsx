@@ -28,7 +28,7 @@ interface Props {
 }
 
 const VB_W = 360;
-const VB_H = 396;
+const VB_H = 432;
 
 interface Rect2 {
   x: number;
@@ -38,7 +38,7 @@ interface Rect2 {
 }
 
 const layout: Record<
-  "front" | "left" | "right" | "pocket" | "island" | "display" | "stacks" | "brochure",
+  "front" | "left" | "right" | "pocket" | "island" | "display" | "stacks" | "brochure" | "hallway",
   Rect2
 > = {
   front: { x: 16, y: 12, w: VB_W - 32, h: 78 },
@@ -53,6 +53,8 @@ const layout: Record<
   stacks: { x: 104, y: 290, w: VB_W - 208, h: 24 },
   /** סטנד חוברות — מתחת לסטים */
   brochure: { x: 104, y: 320, w: VB_W - 208, h: 24 },
+  /** שולחן מסדרון — השורה התחתונה, מתחת לסטנד החוברות */
+  hallway: { x: 104, y: 396, w: VB_W - 208, h: 24 },
 };
 
 export function storeMapSummaryToDisplayUnits(
@@ -83,6 +85,7 @@ export function StoreMap({
   const display = byPos.get("display");
   const stacks = byPos.get("stacks");
   const brochure = byPos.get("brochure");
+  const hallway = byPos.get("hallway");
 
   const islandSideRight = he.home.sideRight;
   const islandSideLeft = he.home.sideLeft;
@@ -236,10 +239,23 @@ export function StoreMap({
             strokeWidth={1.5}
           />
         )}
+
+        {hallway && (
+          <Rect
+            x={layout.hallway.x}
+            y={layout.hallway.y}
+            width={layout.hallway.w}
+            height={layout.hallway.h}
+            rx={5}
+            fill="url(#displayGold)"
+            stroke={theme.colors.outline}
+            strokeWidth={1.5}
+          />
+        )}
       </Svg>
 
       {(
-        ["front", "left", "right", "pocket", "display", "island", "stacks", "brochure"] as const
+        ["front", "left", "right", "pocket", "display", "island", "stacks", "brochure", "hallway"] as const
       ).map((pos) => {
         const unit = byPos.get(pos);
         if (!unit) return null;

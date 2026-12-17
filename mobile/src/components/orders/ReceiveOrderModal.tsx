@@ -35,6 +35,9 @@ interface Props {
   onSubmit: (scope: IntakeScope, lines: IntakeSubmitLine[]) => void;
 }
 
+/** תקרת הקאונטר בקליטה — כמו בשורות ההזמנה, מעל כמות שהוזמנה. */
+const RECEIVE_QTY_MAX = 999;
+
 /** מספר/שם התא בלי קידומת «תא» — הקידומת מגיעה מהמחרוזת בתרגום. */
 function cellLabelForDisplay(cellName: string): string {
   return cellName.trim().replace(/^תא\s+/, "");
@@ -92,7 +95,7 @@ export function ReceiveOrderModal({
     const lines: IntakeSubmitLine[] = [];
     for (const line of previewQuery.data.lines) {
       const received = qtyByKey[intakeLineKey(line)] ?? line.ordered_qty;
-      if (!Number.isInteger(received) || received < 0 || received > line.ordered_qty) {
+      if (!Number.isInteger(received) || received < 0 || received > RECEIVE_QTY_MAX) {
         setFormError(he.orders.receiveInvalidQty);
         return;
       }
@@ -186,12 +189,18 @@ function IntakeLineFields({
   onChange: (next: number) => void;
 }): JSX.Element {
   const canDec = !disabled && value > 0;
-  const canInc = !disabled && value < line.ordered_qty;
+  const canInc = !disabled && value < RECEIVE_QTY_MAX;
+  const missingTotal = line.cells.reduce((sum, cell) => sum + cell.missing_count, 0);
+  const warehouseQty = Math.max(0, value - missingTotal);
+  const price = line.book_price?.trim() ?? "";
 
   return (
     <View style={styles.line}>
       <Text style={styles.bookTitle}>{line.book_title}</Text>
       {line.book_author ? <Text style={styles.meta}>{line.book_author}</Text> : null}
+      {price ? (
+        <Text style={styles.meta}>{he.orders.receivePrice.replace("{{price}}", price)}</Text>
+      ) : null}
       <Text style={styles.meta}>
         {he.orders.receiveOrderedQty.replace("{{n}}", String(line.ordered_qty))}
       </Text>
@@ -239,7 +248,7 @@ function IntakeLineFields({
           </Pressable>
         </View>
       </View>
-      <Text style={styles.fieldLabel}>{he.orders.receiveCellsLabel}</Text>
+      <Text style={styles.cellsLabel}>{he.orders.receiveCellsLabel}</Text>
       {line.cells.length === 0 ? (
         <Text style={styles.meta}>{he.orders.receiveNoCells}</Text>
       ) : (
@@ -251,6 +260,9 @@ function IntakeLineFields({
           </Text>
         ))
       )}
+      <Text style={styles.meta}>
+        {he.orders.receiveWarehouse.replace("{{n}}", String(warehouseQty))}
+      </Text>
     </View>
   );
 }
@@ -338,9 +350,14 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingHorizontal: theme.spacing.xs,
   },
+  cellsLabel: {
+    ...theme.typography.headlineSm,
+    color: theme.colors.error,
+    textAlign: "left",
+  },
   cellLine: {
-    ...theme.typography.bodyMd,
-    color: theme.colors.onSurface,
+    ...theme.typography.headlineSm,
+    color: theme.colors.error,
     textAlign: "left",
   },
   error: {

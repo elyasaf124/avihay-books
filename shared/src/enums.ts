@@ -37,11 +37,12 @@ export const STORE_POSITIONS = [
   "stacks",
   "pocket",
   "brochure",
+  "hallway",
 ] as const;
 export type StorePosition = (typeof STORE_POSITIONS)[number];
 
 /** יחידות עם UI ערימות (לא מדפים/תאים במסך) */
-export const FLAT_SURFACE_POSITIONS = ["display", "stacks"] as const;
+export const FLAT_SURFACE_POSITIONS = ["display", "stacks", "hallway"] as const;
 export type FlatSurfacePosition = (typeof FLAT_SURFACE_POSITIONS)[number];
 
 export function isFlatSurfacePosition(p: StorePosition): p is FlatSurfacePosition {

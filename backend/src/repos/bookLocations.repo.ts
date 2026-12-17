@@ -234,11 +234,24 @@ export async function findBookLocationsByBook(bookId: string): Promise<BookLocat
   return rows;
 }
 
+const EXPANDED_LOCATION_SELECT = `
+  bl.id, bl.book_id, bl.cell_id, bl.position_in_cell, bl.quantity_in_cell, bl.shelf_stock,
+  c.cell_name,
+  su.name AS unit_name,
+  us.side_label AS side_label,
+  sh.shelf_number AS shelf_number`;
+
+const EXPANDED_LOCATION_JOINS = `
+  FROM book_locations bl
+  JOIN cells c ON c.id = bl.cell_id
+  JOIN shelves sh ON sh.id = c.shelf_id
+  LEFT JOIN unit_sides us ON us.id = sh.side_id
+  LEFT JOIN shelving_units su ON su.id = COALESCE(sh.unit_id, us.unit_id)`;
+
 export async function findBookLocationsExpandedByBook(bookId: string): Promise<BookLocationExpanded[]> {
   const { rows } = await pool.query<BookLocationExpanded>(
-    `SELECT bl.id, bl.book_id, bl.cell_id, bl.position_in_cell, bl.quantity_in_cell, bl.shelf_stock, c.cell_name
-     FROM book_locations bl
-     JOIN cells c ON c.id = bl.cell_id
+    `SELECT ${EXPANDED_LOCATION_SELECT}
+     ${EXPANDED_LOCATION_JOINS}
      WHERE bl.book_id = $1
      ORDER BY bl.position_in_cell, bl.id`,
     [bookId],
@@ -255,9 +268,8 @@ export async function findBookLocationsExpandedByBookIds(
   if (bookIds.length === 0) return byBook;
 
   const { rows } = await pool.query<BookLocationExpanded>(
-    `SELECT bl.id, bl.book_id, bl.cell_id, bl.position_in_cell, bl.quantity_in_cell, bl.shelf_stock, c.cell_name
-     FROM book_locations bl
-     JOIN cells c ON c.id = bl.cell_id
+    `SELECT ${EXPANDED_LOCATION_SELECT}
+     ${EXPANDED_LOCATION_JOINS}
      WHERE bl.book_id = ANY($1::uuid[])
      ORDER BY bl.book_id, bl.position_in_cell, bl.id`,
     [bookIds],
