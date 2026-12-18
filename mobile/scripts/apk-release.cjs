@@ -7,7 +7,8 @@ const { spawnSync } = require("child_process");
 
 const mobileRoot = path.join(__dirname, "..");
 const androidDir = path.join(mobileRoot, "android");
-const gradlew = process.platform === "win32" ? "gradlew.bat" : "./gradlew";
+const gradlewPath = path.join(androidDir, process.platform === "win32" ? "gradlew.bat" : "gradlew");
+const envFile = path.join(mobileRoot, ".env.production");
 
 const env = {
   ...process.env,
@@ -15,6 +16,31 @@ const env = {
   EXPO_ENV_MODE: "production",
   EXPO_NO_METRO_WORKSPACE_ROOT: "1",
 };
+
+/** @param {string} filePath */
+function loadEnvFile(filePath) {
+  if (!fs.existsSync(filePath)) {
+    console.error(`Missing ${filePath}`);
+    process.exit(1);
+  }
+  for (const line of fs.readFileSync(filePath, "utf8").split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let val = trimmed.slice(eq + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    env[key] = val;
+  }
+}
+
+loadEnvFile(envFile);
 
 const check = spawnSync("node", ["scripts/check-google-services.cjs", "--strict"], {
   cwd: mobileRoot,
@@ -32,23 +58,18 @@ if (prepare.status !== 0) {
   process.exit(prepare.status ?? 1);
 }
 
-const result = spawnSync(
-  "npx",
-  [
-    "dotenv",
-    "-e",
-    ".env.production",
-    "--",
-    gradlew,
-    "assembleRelease",
-    "-x",
-    "lint",
-    "-x",
-    "test",
-  ],
-  { cwd: androidDir, env, stdio: "inherit", shell: true },
-);
+const gradleArgs = ["assembleRelease", "-x", "lint", "-x", "test"];
+const result = spawnSync(gradlewPath, gradleArgs, {
+  cwd: androidDir,
+  env,
+  stdio: "inherit",
+  shell: true,
+});
 
+if (result.error) {
+  console.error(result.error);
+  process.exit(1);
+}
 if (result.status !== 0) {
   process.exit(result.status ?? 1);
 }
