@@ -89,7 +89,12 @@ module.exports = ({ config }) => {
       enabled: updatesEnabled,
       checkAutomatically: updatesEnabled ? "ON_LOAD" : "NEVER",
       fallbackToCacheTimeout: updatesEnabled ? 0 : undefined,
-      ...(updatesEnabled ? { url: `https://u.expo.dev/${easProjectId}` } : {}),
+      ...(updatesEnabled
+        ? {
+            url: `https://u.expo.dev/${easProjectId}`,
+            requestHeaders: { "expo-channel-name": "production" },
+          }
+        : {}),
     },
     extra: {
       ...config.extra,
