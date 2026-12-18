@@ -6,6 +6,7 @@ mobile/google-services.json
 node_modules/
 dist/
 build/
+mobile/apk-dist/
 .expo/
 .expo-shared/
 *.log
