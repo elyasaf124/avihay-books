@@ -19,6 +19,7 @@ interface Props {
 }
 
 const SCROLL_OVERFLOW_THRESHOLD = 2;
+const SCROLLABLE_TITLE_MIN_LENGTH = 14;
 /** מידות פנימיות של השדרה לפי הסגנון — קבועות, ולכן אין צורך למדוד ב־`onLayout`. */
 const SPINE_INNER_W = 36; // width 40 − paddingHorizontal*2
 const SPINE_INNER_H = 172; // height 188 − paddingVertical*2
@@ -129,9 +130,8 @@ function ScrollableSpineTitle({
  * "שדרת ספר" — מלבן צבעוני בצבע הספק, אנכי, עם הטיית הכותרת.
  * הצבע בא ישירות מטבלת `suppliers.color_hex` של אותו ספר.
  *
- * ארון גדול מרנדר מאות שדרות, ולכן ברירת המחדל היא הגרסה הסטטית.
- * המגע הראשון בשדרה משדרג אותה לגרסה הגוללת (כדי שכותרת ארוכה תישאר קריאה
- * לאורך השדרה), והשדרוג נעשה אחרי שהלחיצה כבר נמסרה — כך שסימון חוסר לא נפגע.
+ * ארון גדול מרנדר מאות שדרות, ולכן רק כותרות ארוכות מקבלות ScrollView מראש.
+ * כותרות קצרות עוברות לגרסה הגוללת רק אחרי לחיצה.
  */
 function BookSpineImpl({ book, dimmed, onPress, onLongPress }: Props): JSX.Element {
   countSpineRender();
@@ -140,6 +140,8 @@ function BookSpineImpl({ book, dimmed, onPress, onLongPress }: Props): JSX.Eleme
   const accent = book.supplier_color;
   const suppressNextPressRef = useRef(false);
   const [scrollableTitle, setScrollableTitle] = useState(false);
+  const showScrollableTitle =
+    scrollableTitle || book.title.length >= SCROLLABLE_TITLE_MIN_LENGTH;
 
   const handlePress = useCallback(() => {
     if (suppressNextPressRef.current) {
@@ -174,7 +176,7 @@ function BookSpineImpl({ book, dimmed, onPress, onLongPress }: Props): JSX.Eleme
       accessibilityLabel={book.title}
     >
       <View style={styles.titleSlot}>
-        {scrollableTitle ? (
+        {showScrollableTitle ? (
           <ScrollableSpineTitle title={book.title} onDragStart={handleScrollBeginDrag} />
         ) : (
           <StaticSpineTitle title={book.title} />
