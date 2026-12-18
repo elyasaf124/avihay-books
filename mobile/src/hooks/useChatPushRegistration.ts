@@ -100,6 +100,7 @@ export function useChatPushRegistration(): void {
     })();
 
     const appStateSub = AppState.addEventListener("change", (state) => {
+      // חזרה ל-active אחרי חלון הרשאה לא מבקשת שוב — `ensureNotificationPermission` כבר נעול לסירוב.
       if (state === "active") void register();
     });
 
